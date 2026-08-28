@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REEL — ボイスメモ</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root{
+  --bg:#14120e;
+  --panel:#1c1912;
+  --panel-2:#221e15;
+  --line:#332e20;
+  --text:#f3ede1;
+  --muted:#948b76;
+  --muted-dim:#5f5847;
+  --amber:#e0a339;
+  --amber-dim:#7a5b22;
+  --amber-glow: rgba(224,163,57,0.35);
+  --red:#e2483d;
+  --red-dim:#4a2420;
+  --red-glow: rgba(226,72,61,0.4);
+}
+
+*{box-sizing:border-box; margin:0; padding:0;}
+
+html,body{
+  height:100%;
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Manrope', sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+
+body{
+  display:flex;
+  justify-content:center;
+  padding:32px 16px 64px;
+  background:
+    radial-gradient(ellipse at top, rgba(224,163,57,0.06), transparent 60%),
+    var(--bg);
+}
+
+.device{
+  width:100%;
+  max-width:440px;
+}
+
+.header{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  margin-bottom:18px;
+  padding:0 4px;
+}
+
+.header .logo{
+  font-family:'Space Mono', monospace;
+  font-weight:700;
+  font-size:20px;
+  letter-spacing:0.14em;
+  color:var(--text);
+}
+.header .logo span{color:var(--amber);}
+
+.header .sub{
+  font-size:12px;
+  color:var(--muted);
+  letter-spacing:0.02em;
+}
+
+.panel{
+  background:linear-gradient(180deg, var(--panel-2), var(--panel));
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:28px 22px 22px;
+  box-shadow: 0 24px 60px -30px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.03);
+}
+
+/* VU meter */
+.vu-wrap{
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  gap:3px;
+  height:56px;
+  padding:0 4px;
+  margin-bottom:22px;
+}
+.vu-bar{
+  flex:1;
+  max-width:8px;
+  height:6px;
+  border-radius:1px;
+  background:#2a2519;
+  transition:height 70ms ease-out, background 70ms ease-out;
+}
+
+/* timer + transport */
+.transport{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:14px;
+  margin-bottom:8px;
+}
+
+.timer{
+  font-family:'Space Mono', monospace;
+  font-size:38px;
+  letter-spacing:0.04em;
+  color:var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.timer.rec{color:var(--red);}
+
+.rec-btn{
+  width:82px;
+  height:82px;
+  border-radius:50%;
+  border:2px solid var(--amber-dim);
+  background:var(--panel-2);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  transition:border-color 160ms, box-shadow 160ms;
+  position:relative;
+}
+.rec-btn:hover{border-color:var(--amber);}
+.rec-btn .dot{
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  background:var(--red);
+  transition:all 160ms ease;
+}
+.rec-btn.recording{
+  border-color:var(--red);
+  box-shadow:0 0 0 8px var(--red-glow);
+  animation:pulse 1.6s ease-in-out infinite;
+}
+.rec-btn.recording .dot{
+  width:26px;
+  height:26px;
+  border-radius:6px;
+}
+@keyframes pulse{
+  0%,100%{box-shadow:0 0 0 6px var(--red-glow);}
+  50%{box-shadow:0 0 0 12px rgba(226,72,61,0.15);}
+}
+
+.status{
+  font-size:12.5px;
+  color:var(--muted);
+  letter-spacing:0.03em;
+  min-height:16px;
+}
+.status.err{color:var(--red);}
+
+.live-tx{
+  width:100%;
+  margin-top:6px;
+}
+.live-tx .live-tx-label{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-family:'Space Mono', monospace;
+  font-size:10.5px;
+  letter-spacing:0.1em;
+  color:var(--muted-dim);
+  margin-bottom:6px;
+}
+.live-tx .live-dot{
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:var(--muted-dim);
+}
+.live-tx.active .live-tx-label{color:var(--red);}
+.live-tx.active .live-dot{
+  background:var(--red);
+  animation:blinkdot 1.2s ease-in-out infinite;
+}
+@keyframes blinkdot{
+  0%,100%{opacity:1;}
+  50%{opacity:0.25;}
+}
+.caption{
+  width:100%;
+  max-height:120px;
+  min-height:56px;
+  overflow-y:auto;
+  font-size:14px;
+  line-height:1.75;
+  color:var(--text);
+  text-align:left;
+  padding:12px 13px;
+  background:var(--bg);
+  border:1px solid var(--line);
+  border-radius:10px;
+}
+.caption .placeholder{color:var(--muted-dim);}
+.caption .interim{color:var(--muted);}
+
+.divider{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:26px 0 12px;
+  padding:0 2px;
+}
+.divider .line{flex:1; height:1px; background:var(--line);}
+.divider .label{
+  font-family:'Space Mono', monospace;
+  font-size:11px;
+  letter-spacing:0.12em;
+  color:var(--muted);
+}
+
+.empty{
+  text-align:center;
+  padding:34px 10px;
+  color:var(--muted-dim);
+  font-size:13px;
+  line-height:1.7;
+}
+
+.list{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+
+.memo{
+  display:grid;
+  grid-template-columns:26px 1fr auto;
+  align-items:center;
+  gap:12px;
+  padding:12px 6px;
+  border-bottom:1px solid var(--line);
+}
+.memo:last-child{border-bottom:none;}
+
+.memo .num{
+  font-family:'Space Mono', monospace;
+  font-size:12px;
+  color:var(--muted-dim);
+}
+
+.memo .info{
+  min-width:0;
+}
+.memo .name{
+  font-size:14px;
+  font-weight:600;
+  color:var(--text);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  cursor:text;
+  border-bottom:1px dashed transparent;
+}
+.memo .name:hover{border-bottom-color:var(--muted-dim);}
+.memo .name:focus{
+  outline:none;
+  border-bottom:1px dashed var(--amber);
+}
+.memo .meta{
+  font-family:'Space Mono', monospace;
+  font-size:11px;
+  color:var(--muted);
+  margin-top:3px;
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.memo .bar{
+  height:2px;
+  background:var(--line);
+  border-radius:2px;
+  margin-top:6px;
+  overflow:hidden;
+}
+.memo .bar-fill{
+  height:100%;
+  width:0%;
+  background:var(--amber);
+}
+
+.memo .actions{
+  display:flex;
+  gap:6px;
+}
+.iconbtn{
+  width:32px;
+  height:32px;
+  border-radius:9px;
+  border:1px solid var(--line);
+  background:var(--panel-2);
+  color:var(--muted);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  transition:border-color 120ms, color 120ms, background 120ms;
+}
+.iconbtn:hover{
+  color:var(--text);
+  border-color:var(--amber-dim);
+}
+.iconbtn.play{color:var(--amber);}
+.iconbtn.save:hover{border-color:var(--amber); color:var(--amber);}
+.iconbtn.del:hover{border-color:var(--red); color:var(--red);}
+.iconbtn.text.active{color:var(--amber); border-color:var(--amber-dim);}
+.iconbtn svg{width:15px; height:15px;}
+
+.transcript{
+  margin-top:10px;
+  padding:10px 12px;
+  background:var(--bg);
+  border:1px solid var(--line);
+  border-radius:10px;
+  font-size:12.5px;
+  line-height:1.7;
+  color:var(--text);
+  display:none;
+}
+.transcript.open{display:block;}
+.transcript .empty-tx{color:var(--muted-dim); font-style:normal;}
+.transcript-foot{
+  display:flex;
+  justify-content:flex-end;
+  margin-top:8px;
+}
+.copy-btn{
+  font-family:'Space Mono', monospace;
+  font-size:10.5px;
+  letter-spacing:0.04em;
+  color:var(--muted);
+  background:none;
+  border:none;
+  cursor:pointer;
+  padding:2px 4px;
+}
+.copy-btn:hover{color:var(--amber);}
+
+.footnote{
+  margin-top:16px;
+  font-size:11.5px;
+  color:var(--muted-dim);
+  text-align:center;
+  line-height:1.6;
+  padding:0 12px;
+}
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="header">
+    <div class="logo">RE<span>EL</span></div>
+    <div class="sub">ボイスメモ</div>
+  </div>
+
+  <div class="panel">
+    <div class="vu-wrap" id="vuWrap"></div>
+
+    <div class="transport">
+      <div class="timer" id="timer">00:00</div>
+      <div class="rec-btn" id="recBtn" role="button" aria-label="録音">
+        <div class="dot" id="recDot"></div>
+      </div>
+      <div class="status" id="status">タップして録音を開始</div>
+      <div class="live-tx" id="liveTx">
+        <div class="live-tx-label"><span class="live-dot"></span><span>文字起こし（リアルタイム）</span></div>
+        <div class="caption" id="caption"><span class="placeholder">録音を開始すると、ここに文字がその場で表示されます。</span></div>
+      </div>
+    </div>
+
+    <div class="divider">
+      <div class="line"></div>
+      <div class="label" id="memoCount">MEMOS · 0</div>
+      <div class="line"></div>
+    </div>
+
+    <div id="listWrap">
+      <div class="empty" id="emptyState">まだ録音がありません。<br>録音すると、ここに一覧が並びます。</div>
+      <div class="list" id="list"></div>
+    </div>
+  </div>
+
+  <div class="footnote">
+    録音はこのタブを閉じるか再読み込みすると消えます。<br>
+    残したいものは <strong style="color:var(--muted)">Filesに保存</strong> でiPhone内に書き出してください。<br>
+    文字起こしは録音中にその場で行われます（Chrome推奨。Safari/iOSは非対応の場合があります）。
+  </div>
+</div>
+
+<script>
+const N_BARS = 28;
+const vuWrap = document.getElementById('vuWrap');
+for(let i=0;i<N_BARS;i++){
+  const b = document.createElement('div');
+  b.className = 'vu-bar';
+  vuWrap.appendChild(b);
+}
+const vuBars = Array.from(vuWrap.children);
+
+const recBtn = document.getElementById('recBtn');
+const recDot = document.getElementById('recDot');
+const timerEl = document.getElementById('timer');
+const statusEl = document.getElementById('status');
+const listEl = document.getElementById('list');
+const emptyState = document.getElementById('emptyState');
+const memoCountEl = document.getElementById('memoCount');
+const captionEl = document.getElementById('caption');
+const liveTxEl = document.getElementById('liveTx');
+
+let mediaRecorder = null;
+let audioChunks = [];
+let stream = null;
+let audioCtx = null;
+let analyser = null;
+let rafId = null;
+let startTime = 0;
+let timerInterval = null;
+let isRecording = false;
+let currentMime = '';
+let memos = [];
+let memoIdCounter = 1;
+let currentlyPlayingId = null;
+let sharedAudio = new Audio();
+
+const SpeechRecognitionImpl = window.SpeechRecognition || window.webkitSpeechRecognition;
+const isRecognitionSupported = !!SpeechRecognitionImpl;
+let recognition = null;
+let recognitionShouldRun = false;
+let restartTimeout = null;
+let finalTranscript = '';
+let interimTranscript = '';
+
+function createRecognition(){
+  const r = new SpeechRecognitionImpl();
+  r.lang = 'ja-JP';
+  r.continuous = true;       // 要件1: 連続認識を必ず有効化
+  r.interimResults = true;   // 要件1: 途中経過も必ず取得
+
+  r.onresult = (event)=>{
+    let interim = '';
+    for(let i = event.resultIndex; i < event.results.length; i++){
+      const piece = event.results[i][0].transcript;
+      if(event.results[i].isFinal){
+        // 要件4: 確定分はどんどん末尾に追加していく（上書きしない）
+        finalTranscript += piece;
+      } else {
+        interim += piece;
+      }
+    }
+    interimTranscript = interim;
+    updateCaption();
+  };
+
+  // 要件3: エラーはユーザーに見せず、裏で再起動するだけ
+  r.onerror = ()=>{
+    scheduleRestart();
+  };
+
+  // 雑音等でブラウザが勝手に認識を終了させた場合も同様に再起動
+  r.onend = ()=>{
+    scheduleRestart();
+  };
+
+  return r;
+}
+
+function scheduleRestart(){
+  if(!recognitionShouldRun) return;   // 録音フラグがOFFなら何もしない
+  if(restartTimeout) return;          // 二重に予約しない（error→endの連続発火対策）
+  restartTimeout = setTimeout(()=>{
+    restartTimeout = null;
+    if(!recognitionShouldRun) return;
+    interimTranscript = '';           // 古い途中経過だけクリア（確定済みテキストは保持）
+    updateCaption();
+    recognition = createRecognition();
+    try{
+      recognition.start();            // 要件2: 0.1秒後に強制再起動
+    } catch(e){
+      scheduleRestart();              // 再起動自体が失敗してもさらに再試行
+    }
+  }, 100);
+}
+
+function startRecognition(){
+  if(!isRecognitionSupported) return;
+  finalTranscript = '';
+  interimTranscript = '';
+  recognitionShouldRun = true;
+  recognition = createRecognition();
+  try{ recognition.start(); } catch(e){ scheduleRestart(); }
+  liveTxEl.classList.add('active');
+  updateCaption();
+}
+
+function stopRecognition(){
+  recognitionShouldRun = false;
+  if(restartTimeout){ clearTimeout(restartTimeout); restartTimeout = null; }
+  if(recognition){
+    try{ recognition.stop(); } catch(e){ /* 無視 */ }
+  }
+  liveTxEl.classList.remove('active');
+  captionEl.innerHTML = '<span class="placeholder">録音を開始すると、ここに文字がその場で表示されます。</span>';
+}
+
+function updateCaption(){
+  const finalPart = finalTranscript ? escapeHtml(finalTranscript) : '';
+  const interimPart = interimTranscript ? `<span class="interim">${escapeHtml(interimTranscript)}</span>` : '';
+  const combined = finalPart + interimPart;
+  captionEl.innerHTML = combined || '<span class="interim">聞き取り中…</span>';
+  captionEl.scrollTop = captionEl.scrollHeight;
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function pickMimeType(){
+  const candidates = [
+    { mime:'audio/mp4', ext:'m4a' },
+    { mime:'audio/webm;codecs=opus', ext:'webm' },
+    { mime:'audio/webm', ext:'webm' },
+    { mime:'audio/ogg;codecs=opus', ext:'ogg' },
+  ];
+  for(const c of candidates){
+    if(window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c.mime)){
+      return c;
+    }
+  }
+  return { mime:'', ext:'webm' };
+}
+
+function formatTime(totalSeconds){
+  const m = Math.floor(totalSeconds/60).toString().padStart(2,'0');
+  const s = Math.floor(totalSeconds%60).toString().padStart(2,'0');
+  return `${m}:${s}`;
+}
+
+function setStatus(text, isErr){
+  statusEl.textContent = text;
+  statusEl.classList.toggle('err', !!isErr);
+}
+
+function resetVu(){
+  vuBars.forEach(b=>{
+    b.style.height = '6px';
+    b.style.background = '#2a2519';
+  });
+}
+
+function drawVu(){
+  if(!analyser) return;
+  const data = new Uint8Array(analyser.fftSize);
+  analyser.getByteTimeDomainData(data);
+  let sum = 0;
+  for(let i=0;i<data.length;i++){
+    const v = (data[i]-128)/128;
+    sum += v*v;
+  }
+  const rms = Math.sqrt(sum/data.length);
+  const level = Math.min(1, rms*4);
+
+  vuBars.forEach((b, i)=>{
+    const threshold = i/N_BARS;
+    const jitter = (Math.random()*0.06);
+    const lit = level > threshold*0.95 - jitter;
+    if(lit){
+      const h = 6 + (level*44);
+      b.style.height = Math.max(6, h * (0.65+Math.random()*0.35)) + 'px';
+      b.style.background = threshold > 0.82 ? 'var(--red)' : 'var(--amber)';
+    } else {
+      b.style.height = '6px';
+      b.style.background = '#2a2519';
+    }
+  });
+  rafId = requestAnimationFrame(drawVu);
+}
+
+function updateTimer(){
+  const elapsed = (Date.now() - startTime)/1000;
+  timerEl.textContent = formatTime(elapsed);
+}
+
+async function startRecording(){
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+  } catch(err){
+    setStatus('マイクへのアクセスが許可されていません', true);
+    return;
+  }
+
+  const picked = pickMimeType();
+  currentMime = picked;
+
+  try{
+    mediaRecorder = picked.mime
+      ? new MediaRecorder(stream, { mimeType: picked.mime })
+      : new MediaRecorder(stream);
+  } catch(err){
+    setStatus('この端末では録音に対応していません', true);
+    stream.getTracks().forEach(t=>t.stop());
+    return;
+  }
+
+  audioChunks = [];
+  mediaRecorder.ondataavailable = (e)=>{
+    if(e.data && e.data.size > 0) audioChunks.push(e.data);
+  };
+  mediaRecorder.onstop = handleStop;
+
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const source = audioCtx.createMediaStreamSource(stream);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 512;
+  source.connect(analyser);
+
+  mediaRecorder.start();
+  isRecording = true;
+  startTime = Date.now();
+  timerInterval = setInterval(updateTimer, 200);
+  drawVu();
+
+  recBtn.classList.add('recording');
+  timerEl.classList.add('rec');
+  setStatus('録音中… タップで停止');
+
+  if(isRecognitionSupported){
+    startRecognition();
+  } else {
+    setStatus('録音中… タップで停止（このブラウザは文字起こし非対応）');
+    captionEl.innerHTML = '<span class="placeholder">このブラウザは文字起こしに対応していません（Chrome推奨）。</span>';
+  }
+}
+
+function stopRecording(){
+  if(!mediaRecorder) return;
+  mediaRecorder.stop();
+  isRecording = false;
+  clearInterval(timerInterval);
+  cancelAnimationFrame(rafId);
+  resetVu();
+  recBtn.classList.remove('recording');
+  timerEl.classList.remove('rec');
+  timerEl.textContent = '00:00';
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  if(audioCtx) audioCtx.close();
+  stopRecognition();
+}
+
+function handleStop(){
+  const blob = new Blob(audioChunks, { type: currentMime.mime || 'audio/webm' });
+  const url = URL.createObjectURL(blob);
+  const now = new Date();
+  const pad = n => n.toString().padStart(2,'0');
+  const defaultName = `メモ ${pad(now.getMonth()+1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+  const memo = {
+    id: memoIdCounter++,
+    name: defaultName,
+    blob,
+    url,
+    ext: currentMime.ext,
+    createdAt: now,
+    duration: null,
+    transcript: finalTranscript.trim(),
+    transcriptOpen: false
+  };
+
+  const probe = new Audio(url);
+  probe.addEventListener('loadedmetadata', ()=>{
+    memo.duration = isFinite(probe.duration) ? probe.duration : null;
+    renderList();
+  });
+
+  memos.unshift(memo);
+  renderList();
+  setStatus('タップして録音を開始');
+}
+
+recBtn.addEventListener('click', ()=>{
+  if(isRecording) stopRecording();
+  else startRecording();
+});
+
+function renderList(){
+  memoCountEl.textContent = `MEMOS · ${memos.length}`;
+  emptyState.style.display = memos.length ? 'none' : 'block';
+  listEl.innerHTML = '';
+
+  memos.forEach((memo, idx)=>{
+    const row = document.createElement('div');
+    row.className = 'memo';
+
+    const num = document.createElement('div');
+    num.className = 'num';
+    num.textContent = (memos.length - idx).toString().padStart(2,'0');
+
+    const info = document.createElement('div');
+    info.className = 'info';
+
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = memo.name;
+    name.contentEditable = 'true';
+    name.spellcheck = false;
+    name.addEventListener('blur', ()=>{
+      memo.name = name.textContent.trim() || memo.name;
+      name.textContent = memo.name;
+    });
+    name.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter'){ e.preventDefault(); name.blur(); }
+    });
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const durText = memo.duration ? formatTime(memo.duration) : '--:--';
+    meta.innerHTML = `<span>${durText}</span><span>·</span><span>.${memo.ext}</span>`;
+
+    const barWrap = document.createElement('div');
+    barWrap.className = 'bar';
+    const barFill = document.createElement('div');
+    barFill.className = 'bar-fill';
+    barWrap.appendChild(barFill);
+
+    const transcriptBox = document.createElement('div');
+    transcriptBox.className = 'transcript' + (memo.transcriptOpen ? ' open' : '');
+
+    const transcriptText = document.createElement('div');
+    if(memo.transcript){
+      transcriptText.textContent = memo.transcript;
+    } else {
+      transcriptText.className = 'empty-tx';
+      transcriptText.textContent = isRecognitionSupported
+        ? '文字起こしが取得できませんでした。'
+        : 'このブラウザは文字起こしに対応していません。';
+    }
+    transcriptBox.appendChild(transcriptText);
+
+    if(memo.transcript){
+      const footRow = document.createElement('div');
+      footRow.className = 'transcript-foot';
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'copy-btn';
+      copyBtn.textContent = 'コピー';
+      copyBtn.addEventListener('click', ()=>{
+        navigator.clipboard.writeText(memo.transcript).then(()=>{
+          copyBtn.textContent = 'コピーしました';
+          setTimeout(()=>{ copyBtn.textContent = 'コピー'; }, 1500);
+        });
+      });
+      footRow.appendChild(copyBtn);
+      transcriptBox.appendChild(footRow);
+    }
+
+    info.appendChild(name);
+    info.appendChild(meta);
+    info.appendChild(barWrap);
+    info.appendChild(transcriptBox);
+
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+
+    const playBtn = document.createElement('button');
+    playBtn.className = 'iconbtn play';
+    playBtn.innerHTML = playIcon();
+    playBtn.addEventListener('click', ()=> togglePlay(memo, playBtn, barFill));
+
+    const textBtn = document.createElement('button');
+    textBtn.className = 'iconbtn text' + (memo.transcriptOpen ? ' active' : '');
+    textBtn.innerHTML = textIcon();
+    textBtn.title = '文字起こしを表示';
+    textBtn.addEventListener('click', ()=>{
+      memo.transcriptOpen = !memo.transcriptOpen;
+      transcriptBox.classList.toggle('open', memo.transcriptOpen);
+      textBtn.classList.toggle('active', memo.transcriptOpen);
+    });
+
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'iconbtn save';
+    saveBtn.innerHTML = saveIcon();
+    saveBtn.title = 'Filesに保存';
+    saveBtn.addEventListener('click', ()=> downloadMemo(memo));
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'iconbtn del';
+    delBtn.innerHTML = trashIcon();
+    delBtn.addEventListener('click', ()=> deleteMemo(memo));
+
+    actions.appendChild(playBtn);
+    actions.appendChild(textBtn);
+    actions.appendChild(saveBtn);
+    actions.appendChild(delBtn);
+
+    row.appendChild(num);
+    row.appendChild(info);
+    row.appendChild(actions);
+    listEl.appendChild(row);
+  });
+}
+
+function playIcon(){
+  return `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
+}
+function pauseIcon(){
+  return `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>`;
+}
+function saveIcon(){
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>`;
+}
+function trashIcon(){
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>`;
+}
+function textIcon(){
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14"/><path d="M5 10h14"/><path d="M5 15h9"/></svg>`;
+}
+
+let playProgressRaf = null;
+
+function togglePlay(memo, btn, barFill){
+  const isThisPlaying = currentlyPlayingId === memo.id && !sharedAudio.paused;
+
+  if(isThisPlaying){
+    sharedAudio.pause();
+    btn.innerHTML = playIcon();
+    cancelAnimationFrame(playProgressRaf);
+    return;
+  }
+
+  document.querySelectorAll('.iconbtn.play').forEach(b=> b.innerHTML = playIcon());
+
+  if(currentlyPlayingId !== memo.id){
+    sharedAudio.src = memo.url;
+    currentlyPlayingId = memo.id;
+  }
+  sharedAudio.play();
+  btn.innerHTML = pauseIcon();
+
+  const step = ()=>{
+    if(sharedAudio.paused || currentlyPlayingId !== memo.id) return;
+    const pct = sharedAudio.duration ? (sharedAudio.currentTime/sharedAudio.duration)*100 : 0;
+    barFill.style.width = pct + '%';
+    playProgressRaf = requestAnimationFrame(step);
+  };
+  step();
+
+  sharedAudio.onended = ()=>{
+    btn.innerHTML = playIcon();
+    barFill.style.width = '0%';
+    currentlyPlayingId = null;
+  };
+}
+
+function downloadMemo(memo){
+  const a = document.createElement('a');
+  a.href = memo.url;
+  a.download = `${memo.name}.${memo.ext}`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function deleteMemo(memo){
+  if(!confirm(`「${memo.name}」を削除しますか？`)) return;
+  if(currentlyPlayingId === memo.id){
+    sharedAudio.pause();
+    currentlyPlayingId = null;
+  }
+  URL.revokeObjectURL(memo.url);
+  memos = memos.filter(m => m.id !== memo.id);
+  renderList();
+}
+
+resetVu();
+</script>
+
+</body>
+</html>
